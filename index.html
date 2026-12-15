@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#1f2d5a">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="课程表 Demo">
+<title>课程表 Demo · 演示数据</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 20px 48px; background:#f4f6fa; color:#1f2430;
+         font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",sans-serif; }
+  .page { max-width:1180px; margin:0 auto; }
+  header { margin-bottom:18px; display:flex; align-items:flex-start; justify-content:space-between;
+           gap:14px; flex-wrap:wrap; }
+  h1 { margin:0 0 6px; font-size:26px; letter-spacing:1px; }
+  .sub { margin:0; color:#6b7280; font-size:13px; }
+  /* 右上角：当前时间(北京时间) */
+  .clock { background:#fff; border-radius:12px; padding:10px 16px 9px; text-align:right;
+           box-shadow:0 4px 18px rgba(23,37,84,.08); min-width:186px; }
+  .clk-time { font-size:26px; font-weight:700; color:#1f2d5a; line-height:1.15; letter-spacing:1px;
+              font-variant-numeric:tabular-nums; }
+  .clk-date { font-size:12.5px; color:#3c4557; margin-top:3px; }
+  .clk-dow { display:inline; margin-left:5px; }
+  .clk-zone { font-size:10.5px; color:#98a1b3; margin-top:2px; letter-spacing:.4px; }
+  /* 当前教学周：桌面端嵌在时钟卡片里(时间与日期之间) */
+  .clk-wk { font-size:13.5px; font-weight:700; color:#1f2d5a; margin-top:5px;
+            font-variant-numeric:tabular-nums; letter-spacing:.4px; white-space:nowrap; }
+  .clk-wk i { font-style:normal; font-weight:500; font-size:11.5px; color:#6b7280; margin-left:6px; }
+  /* 带周次的独立徽章只给手机端用 */
+  .wk-badge { display:none; margin-left:auto; margin-right:2px; align-self:center; text-align:center;
+              background:#fff; border-radius:12px; border-left:4px solid #1f2d5a;
+              padding:9px 16px 8px; box-shadow:0 4px 18px rgba(23,37,84,.08); }
+  .wk-badge b { display:block; font-size:21px; font-weight:700; color:#1f2d5a;
+                line-height:1.15; letter-spacing:1px; white-space:nowrap; }
+  .wk-badge span { display:block; font-size:11px; color:#6b7280; margin-top:3px;
+                   font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 4px 18px rgba(23,37,84,.08); }
+  table.timetable { width:100%; border-collapse:separate; border-spacing:6px; table-layout:fixed; }
+  .timetable th, .timetable td { vertical-align:top; }
+  .timetable thead th { background:#1f2d5a; color:#fff; font-size:14px; font-weight:600; padding:10px 4px;
+                        border-radius:8px; }
+  .timetable thead th.corner { background:#16224a; }
+  .timetable tbody th.blk { width:108px; background:#eef1f8; border-radius:8px; padding:10px 6px; text-align:center; }
+  .blk-main { display:block; font-size:13px; color:#1f2d5a; font-weight:700; }
+  .blk-time { display:block; font-size:10.5px; color:#6b7280; margin-top:4px; line-height:1.45;
+              font-variant-numeric:tabular-nums; }
+  .timetable td { height:104px; background:#fbfcfe; border-radius:8px; padding:5px; }
+  .timetable td.empty { background:#f7f8fc; }
+  .course { background:var(--bg); color:var(--fg); border-left:4px solid var(--fg); border-radius:7px;
+            padding:7px 8px; height:100%; overflow:hidden; }
+  .cname { font-size:13.5px; font-weight:700; line-height:1.35; margin-bottom:4px; }
+  .cmeta { font-size:11.5px; line-height:1.5; color:#3c4557; }
+  /* 本周不上的课：整格转灰 + 标注周次 */
+  .course.is-offweek { background:#eceff4; border-left-color:#aab2c0; color:#98a1b3; }
+  .course.is-offweek .cname { color:#98a1b3; }
+  .course.is-offweek .cmeta { color:#a8b1c2; }
+  .wk-off { margin-top:6px; font-size:11px; font-weight:600; color:#5d6675;
+            background:#f6f7f9; border:1px dashed #c7cedb; border-radius:6px;
+            padding:4px 6px; text-align:center; letter-spacing:.2px; }
+  /* 只占一格中某几节的课(如 6-8 节的课落在 5-6 格)：只涂那几节的颜色。
+     --h 是这一格内容高度的百分比，色块贴顶(is-t)或贴底(is-b)；色块内写这几节的具体时间 */
+  .timetable td { position:relative; }
+  .course.is-part { background:transparent; border-left:0; padding:0; display:flex;
+                    flex-direction:column; justify-content:flex-end; }
+  .course.is-part.is-b { justify-content:flex-start; }
+  .course.is-part .cband { position:absolute; left:5px; right:5px; background:var(--bg);
+                           border-left:4px solid var(--fg); border-radius:7px;
+                           display:flex; align-items:center; justify-content:center;
+                           font-size:12px; font-weight:600; color:var(--fg);
+                           font-variant-numeric:tabular-nums; letter-spacing:.3px;
+                           white-space:nowrap; overflow:hidden; padding:0 5px; }
+  .course.is-part.is-t .cband { top:5px; height:calc(var(--h) - 8px); }
+  .course.is-part.is-b .cband { bottom:5px; height:calc(var(--h) - 8px); }
+  .course.is-part.is-offweek { background:transparent; }
+  .course.is-part.is-offweek .cband { background:#eceff4; border-left-color:#aab2c0; }
+  /* 半格里的「第 N 周无课程安排」标签：格子窄，字号收小、留白收紧 */
+  .course.is-part .wk-off { font-size:10px; padding:3px 4px; letter-spacing:0;
+                            margin:3px 0 6px; }
+  .course.is-part.is-b .wk-off { margin:6px 0 3px; }
+  /* 起床/早炼/早餐/早读/午餐/午休/晚餐/就寝/熄灯：整行横跨周一~周五 */
+  .timetable td.misc-cell { height:auto; padding:11px 5px; background:#fbfcfe; text-align:center;
+                            font-size:13.5px; font-weight:700; color:#1f2d5a; letter-spacing:3px; }
+  .misc-time { display:block; font-size:11.5px; color:#1f2d5a; font-weight:700;
+               font-variant-numeric:tabular-nums; }
+  body.hide-zaolian tr.m-zaolian, body.hide-zaolian .m-misc.m-zaolian,
+  body.hide-zaodu tr.m-zaodu, body.hide-zaodu .m-misc.m-zaodu,
+  body.hide-meal tr.m-meal, body.hide-meal .m-misc.m-meal,
+  body.hide-life tr.m-life, body.hide-life .m-misc.m-life { display:none; }
+
+  /* 早读等「从第 N 周开始」的项目：还没到起始周就灰显，并标出起始周 */
+  .misc-from { display:none; margin-left:5px; font-size:11px; font-weight:400; color:#8b95a8; }
+  .is-notyet { opacity:.55; }
+  .is-notyet .misc-from { display:inline; }
+  /* 侧边显示选项(等价 Excel 左侧的折叠按钮) */
+  .sidebar { position:fixed; left:16px; top:118px; width:200px; z-index:20; background:#fff;
+             border-radius:12px; box-shadow:0 4px 18px rgba(23,37,84,.12); padding:13px 14px 12px; }
+  .sb-title { font-size:11.5px; font-weight:700; color:#1f2d5a; letter-spacing:.6px; margin-bottom:10px; }
+  .switch { display:flex; align-items:flex-start; gap:9px; cursor:pointer; position:relative; }
+  .switch + .switch { margin-top:9px; }
+  .switch input { position:absolute; opacity:0; width:0; height:0; }
+  .track { width:38px; height:21px; flex:0 0 auto; border-radius:999px; background:#c8cfdd;
+           position:relative; transition:background .18s; margin-top:1px; }
+  .knob { position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%;
+          background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.28); transition:transform .18s; }
+  .switch input:checked ~ .track { background:#1f2d5a; }
+  .switch input:checked ~ .track .knob { transform:translateX(17px); }
+  .switch input:focus-visible ~ .track { outline:2px solid #1967d2; outline-offset:2px; }
+  .sb-label { font-size:12px; color:#3c4557; line-height:1.5; }
+  .sb-hint { margin:9px 0 9px; font-size:11px; color:#98a1b3; line-height:1.5; }
+  .sb-hint-wk { margin:8px 0 0; font-size:11px; color:#98a1b3; line-height:1.5; }
+  .sw-wk .sb-label { color:#1f2d5a; font-weight:600; }
+  .sb-sep { height:1px; background:#eef1f8; margin:12px 0 10px; }
+  .sb-actions { display:flex; gap:7px; }
+  .sb-actions button { flex:1 1 0; font:inherit; font-size:11.5px; padding:6px 4px; cursor:pointer;
+                       border-radius:7px; border:1px solid #d7deeb; background:#f7f9fd; color:#1f2d5a;
+                       transition:background .15s,border-color .15s; }
+  .sb-actions button:hover { background:#eef2fa; border-color:#b9c4d8; }
+  .sb-actions button:active { background:#e4eaf6; }
+  .sb-actions button:focus-visible { outline:2px solid #1967d2; outline-offset:2px; }
+  /* 右侧：访问地天气 + 带伞提醒 */
+  .weather { position:fixed; right:16px; top:118px; width:224px; z-index:20; background:#fff;
+             border-radius:12px; box-shadow:0 4px 18px rgba(23,37,84,.12); padding:13px 14px 11px;
+             max-height:calc(100vh - 150px); overflow:auto; }
+  .wx-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+  .wx-title { font-size:11.5px; font-weight:700; color:#1f2d5a; letter-spacing:.6px; }
+  .wx-loc { font-size:11px; color:#6b7280; margin:-3px 0 8px; line-height:1.5; }
+  .wx-refresh { font:inherit; font-size:13px; line-height:1; cursor:pointer; color:#1f2d5a;
+                background:#f7f9fd; border:1px solid #d7deeb; border-radius:6px; padding:3px 7px; }
+  .wx-refresh:hover { background:#eef2fa; }
+  .wx-refresh.is-busy { color:#98a1b3; cursor:progress; }
+  .wx-refresh.is-ok { color:#137333; background:#e6f4ea; border-color:#a8d5b5; }
+  .wx-rf { display:inline-block; }
+  .wx-refresh.is-busy .wx-rf { animation:wx-spin .8s linear infinite; }
+  @keyframes wx-spin { to { transform:rotate(360deg); } }
+  .wx-now { display:flex; align-items:center; gap:9px; }
+  .wx-ico { font-size:26px; line-height:1; }
+  .wx-temp { font-size:22px; font-weight:700; color:#1f2d5a; line-height:1.1;
+             font-variant-numeric:tabular-nums; }
+  .wx-desc { font-size:12px; color:#3c4557; margin-top:1px; }
+  .wx-meta { font-size:11px; color:#6b7280; margin-top:7px; line-height:1.6; }
+  .wx-tip { margin-top:9px; font-size:13px; font-weight:700; border-radius:8px; padding:7px 9px;
+            text-align:center; }
+  .wx-tip.lv2 { background:#fdecec; color:#c5221f; }
+  .wx-tip.lv1 { background:#fff4e5; color:#b06000; }
+  .wx-tip.lv0 { background:#e6f4ea; color:#137333; }
+  .wx-tip-sub { font-size:10.5px; color:#6b7280; margin-top:5px; line-height:1.6; }
+  /* 今日预报：只看今天 */
+  .wx-today { font-size:11px; color:#3c4557; margin-top:8px; line-height:1.7; background:#f7f9fd;
+              border-radius:8px; padding:6px 9px; }
+  .wx-today b { color:#1f2d5a; }
+  /* 免责声明 */
+  .wx-note { font-size:10.5px; color:#98a1b3; margin-top:6px; line-height:1.5; }
+  .wx-more { display:none; }
+  /* 分时预报窗口切换：6 / 12 / 24 小时 */
+  .wx-seg { display:flex; gap:5px; margin:0 0 7px; }
+  .wx-seg-b { flex:1 1 0; font:inherit; font-size:11px; cursor:pointer; color:#3c4557;
+              background:#f7f9fd; border:1px solid #d7deeb; border-radius:6px; padding:4px 0;
+              transition:background .15s, color .15s, border-color .15s; }
+  .wx-seg-b:hover { background:#eef2fa; }
+  .wx-seg-b.is-on { background:#1f2d5a; border-color:#1f2d5a; color:#fff; font-weight:600; }
+  .wx-src { font-size:9.5px; color:#b3bacb; margin-top:3px; line-height:1.5; }
+  .wx-sub { font-size:10.5px; font-weight:700; color:#98a1b3; letter-spacing:.5px; margin:11px 0 5px; }
+  .wx-hrow { display:flex; align-items:center; justify-content:space-between; font-size:11px;
+             color:#3c4557; padding:2px 0; font-variant-numeric:tabular-nums; }
+  .wx-hrow span:first-child { color:#6b7280; width:56px; }
+  .wx-hrow span:last-child { color:#1967d2; width:34px; text-align:right; }
+  .wx-hourly-empty { font-size:11px; color:#b06000; background:#fff8ee; border:1px solid #f5e2c0;
+                     border-radius:7px; padding:6px 9px; line-height:1.6; margin-top:2px; }
+  .wx-updated { font-size:10px; color:#98a1b3; margin-top:10px; text-align:right; line-height:1.5; }
+  .wx-updated.is-ok { color:#137333; }
+  .wx-updated.is-old { color:#b06000; }
+  .wx-msg { font-size:11.5px; color:#6b7280; line-height:1.6; }
+  .wx-msg button { margin-top:7px; font:inherit; font-size:11px; cursor:pointer; color:#1f2d5a;
+                   background:#f7f9fd; border:1px solid #d7deeb; border-radius:6px; padding:4px 10px; }
+  .is-hidden { display:none !important; }
+  h2 { font-size:16px; margin:26px 0 10px; padding-left:10px; border-left:4px solid #1f2d5a; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 14px; }
+  .lg { display:inline-flex; align-items:center; font-size:12.5px; color:#3c4557; }
+  .lg i { width:12px; height:12px; border-radius:3px; border:2px solid; margin-right:6px; display:inline-block; }
+  table.list { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.list th { background:#eef1f8; color:#1f2d5a; text-align:left; padding:9px 10px; font-weight:600;
+                  border-bottom:1px solid #dde3ee; }
+  table.list td { padding:9px 10px; border-bottom:1px solid #eef1f8; color:#333c4e; }
+  table.list tr:last-child td { border-bottom:none; }
+  table.list tr.crow.is-offweek td { background:#eceff4; color:#98a1b3; }
+  table.list tr.crow.is-offweek .dot { opacity:.45; }
+  td.cn { font-weight:700; color:#1f2430; white-space:nowrap; }
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:7px; }
+  footer { margin-top:22px; font-size:11.5px; color:#98a1b3; text-align:center; }
+  @media print {
+    body { background:#fff; padding:0; }
+    .card { box-shadow:none; padding:0; }
+    .sidebar { display:none !important; }
+    .clock { display:none !important; }
+    .weather { display:none !important; }
+    .timetable td { height:96px; }
+    h2 { page-break-after:avoid; }
+  }
+  @media (max-width:1680px) {
+    .sidebar { position:static; width:auto; margin:0 0 16px; padding:12px 14px;
+               display:flex; align-items:center; flex-wrap:wrap; gap:8px 20px; }
+    /* 窄屏横条保持原顺序：标题 → 行开关 → 标注本周状态 → 按钮 → 说明 */
+    .sb-title { margin:0; order:1; }
+    .switch { order:2; }
+    .switch.sw-wk { order:3; }
+    .sb-hint-wk { margin:0; flex:0 0 auto; order:4; }
+    .sb-hint { margin:0; flex:1 1 160px; order:6; }
+    .switch + .switch { margin-top:0; }
+    .sb-sep { display:none; }
+    .sb-actions { flex:0 0 auto; order:5; }
+    .sb-actions button { flex:0 0 auto; padding:6px 12px; }
+    .weather { position:static; width:auto; max-height:none; overflow:visible; margin:0 0 16px; padding:12px 14px; }
+    .wx-hourly, .wx-today, .wx-seg { max-width:520px; }
+  }
+  /* ===== 封面：进入前先选设备 ===== */
+  .cover { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center;
+           padding:22px; background:linear-gradient(160deg,#1b2749 0%,#2b3d75 56%,#3a55a5 100%); }
+  html.ready .cover { display:none; }
+  .cover-box { width:100%; max-width:430px; background:#fff; border-radius:18px; padding:28px 24px 20px;
+               text-align:center; box-shadow:0 20px 54px rgba(0,0,0,.32); }
+  .cover-badge { display:inline-block; font-size:12px; font-weight:700; color:#1f2d5a; background:#eef1f8;
+                 border-radius:999px; padding:4px 13px; margin-bottom:13px; letter-spacing:.5px; }
+  .cover-title { font-size:22px; font-weight:700; color:#1f2430; letter-spacing:1px; }
+  .cover-sub { margin:8px 0 20px; font-size:13px; color:#6b7280; line-height:1.6; }
+  .cover-opts { display:flex; gap:12px; }
+  .cover-btn { flex:1 1 0; display:flex; flex-direction:column; align-items:center; gap:5px; cursor:pointer;
+               font:inherit; padding:17px 6px 15px; border-radius:14px; border:2px solid #d7deeb;
+               background:#f7f9fd; transition:border-color .15s, background .15s, transform .12s; }
+  .cover-btn:hover { border-color:#1f2d5a; background:#eef2fa; }
+  .cover-btn:active { transform:translateY(1px); }
+  .cover-btn.is-suggest { border-color:#1f2d5a; background:#e8eefe; }
+  .cb-ico { font-size:30px; line-height:1; }
+  .cb-name { font-size:15px; font-weight:700; color:#1f2d5a; }
+  .cb-desc { font-size:11.5px; color:#6b7280; }
+  .cover-tip { margin:18px 0 0; font-size:11.5px; color:#98a1b3; }
+  /* ===== 手机端专用视图：桌面模式下完全不出现 ===== */
+  .m-wrap, .m-list { display:none; }
+  html.mode-mobile .m-wrap, html.mode-mobile .m-list { display:block; }
+  html.mode-mobile .timetable-card,
+  html.mode-mobile .list-card { display:none !important; }
+  html.mode-mobile .h2-list { display:none; }
+  html.mode-mobile body { padding:14px 12px 36px; }
+  html.mode-mobile .page { max-width:100%; margin:0; display:flex; flex-direction:column; }
+  /* 手机端同样保留「显示选项」开关，并把顺序排成：天气 → 显示选项 → 当天课表 */
+  html.mode-mobile header { order:1; }
+  html.mode-mobile .weather { order:2; }
+  html.mode-mobile .sidebar { order:3; position:static; width:auto; margin:0 0 14px; padding:12px 13px 11px;
+                             display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; align-items:center; }
+  html.mode-mobile .m-wrap { order:4; }
+  html.mode-mobile h2, html.mode-mobile .legend, html.mode-mobile .m-list,
+  html.mode-mobile .mode-bar, html.mode-mobile footer { order:5; }
+  html.mode-mobile .sb-title { margin:0; order:1; grid-column:1 / -1; }
+  html.mode-mobile .switch { order:2; }
+  html.mode-mobile .switch + .switch { margin-top:0; }
+  html.mode-mobile .switch.sw-wk { order:6; grid-column:1 / -1; }
+  html.mode-mobile .sb-sep { display:none; }
+  html.mode-mobile .sb-hint-wk { order:7; grid-column:1 / -1; margin:0; font-size:10.5px; }
+  html.mode-mobile .sb-actions { order:8; grid-column:1 / -1; }
+  html.mode-mobile .sb-actions button { font-size:12px; padding:7px 4px; }
+  html.mode-mobile .sb-hint { order:9; grid-column:1 / -1; margin:0; font-size:10.5px; }
+  /* 手机端：标题左、周次右上，时钟另起一行 */
+  html.mode-mobile header { flex-direction:row; flex-wrap:wrap; align-items:flex-start; gap:10px 8px;
+                            margin-bottom:13px; }
+  html.mode-mobile .hd-main { flex:1 1 auto; min-width:0; }
+  html.mode-mobile .wk-badge { display:block; flex:0 0 auto; margin:0; padding:6px 11px 5px;
+                               border-left-width:3px; border-radius:10px; }
+  html.mode-mobile .clk-wk { display:none; }
+  html.mode-mobile .wk-badge b { font-size:15.5px; letter-spacing:.5px; }
+  html.mode-mobile .wk-badge span { font-size:10px; margin-top:1px; }
+  html.mode-mobile .clock { flex:1 1 100%; }
+  html.mode-mobile h1 { font-size:19px; letter-spacing:.5px; }
+  html.mode-mobile .sub { font-size:12px; }
+  html.mode-mobile .clock { text-align:left; min-width:0; padding:9px 13px 8px; }
+  html.mode-mobile .clk-time { font-size:22px; }
+  html.mode-mobile .weather { position:static; width:auto; max-height:none; overflow:visible;
+                              margin:0 0 14px; padding:12px 13px 11px; }
+  /* 手机端先露出天气摘要，逐小时预报按需展开，避免首屏被天气占满 */
+  html.mode-mobile .wx-more { display:inline-flex; align-items:center; justify-content:center;
+                              width:100%; margin:9px 0 2px; padding:7px 10px; font:inherit;
+                              font-size:12px; font-weight:600; color:#1f2d5a; cursor:pointer;
+                              background:#f7f9fd; border:1px solid #d7deeb; border-radius:8px; }
+  html.mode-mobile .wx-more:hover { background:#eef2fa; }
+  html.mode-mobile .wx-detail { display:none; }
+  html.mode-mobile .wx-detail.is-open { display:block; }
+  html.mode-mobile .card { padding:12px; }
+  html.mode-mobile h2 { font-size:15px; margin:20px 0 9px; }
+  /* 手机端图例：一行两项，两列颜色格上下对齐；
+     落单的「体育锻炼」自然落在最后一行左侧 */
+  html.mode-mobile .legend { display:grid; grid-template-columns:1fr 1fr; align-items:start;
+                             gap:9px 12px; }
+  html.mode-mobile .lg { display:flex; align-items:center; min-width:0; white-space:nowrap; }
+  html.mode-mobile .mode-bar { flex-wrap:wrap; row-gap:7px; margin-top:18px; }
+  html.mode-mobile .mode-switch { padding:5px 11px; }
+  html.mode-mobile .dev-guide { order:5; margin-top:11px; }
+  html.mode-mobile .dg-head { font-size:13px; }
+  html.mode-mobile .dg-steps li { font-size:12px; }
+  .m-tabs { display:flex; gap:6px; margin:0 0 12px; }
+  .m-tab { flex:1 1 0; font:inherit; font-size:13px; font-weight:600; color:#1f2d5a; cursor:pointer;
+           padding:9px 0; border-radius:9px; border:1px solid #d7deeb; background:#fff;
+           transition:background .15s, color .15s, border-color .15s; }
+  .m-tab.is-active { background:#1f2d5a; border-color:#1f2d5a; color:#fff; }
+  .m-hint { background:#fff; border-radius:12px; padding:24px 14px; text-align:center; color:#98a1b3;
+            font-size:13px; box-shadow:0 4px 18px rgba(23,37,84,.08); }
+  .m-hint.is-hidden { display:none; }
+  .m-day { display:none; }
+  .m-day.is-on { display:block; }
+  .m-slot { margin-bottom:11px; }
+  .m-hd { display:flex; align-items:baseline; gap:8px; margin:0 0 6px 2px; }
+  .m-hd b { font-size:13.5px; color:#1f2d5a; }
+  .m-hd span { font-size:11.5px; color:#6b7280; font-variant-numeric:tabular-nums; }
+  /* 无课的时间段：保留一张空白占位卡片，时间线不断档 */
+  .m-empty { background:#fbfcfe; border:1px dashed #dbe2ee; border-radius:10px; padding:11px 13px;
+             color:#a8b1c2; font-size:12.5px; text-align:center; }
+  .m-slot.is-empty .m-hd b { color:#98a1b3; }
+  .m-course { background:var(--bg); border-left:4px solid var(--fg); border-radius:10px;
+              padding:11px 13px; margin-bottom:8px; }
+  .m-cn { font-size:15px; font-weight:700; color:var(--fg); line-height:1.35; margin-bottom:5px; }
+  .m-cm { font-size:12.5px; color:#3c4557; line-height:1.68; }
+  .m-course.is-offweek { background:#eceff4; border-left-color:#aab2c0; }
+  .m-course.is-offweek .m-cn { color:#98a1b3; }
+  .m-course.is-offweek .m-cm { color:#a8b1c2; }
+  /* 半格课：只留一条对应高度的色块，色块内写这几节的具体时间；--sp 是空出来的占位高度 */
+  .m-course.is-part { background:transparent; border-left:0; padding:0; }
+  .m-course.is-part .m-cband { background:var(--bg); border-left:4px solid var(--fg);
+                               border-radius:10px; height:var(--h);
+                               display:flex; align-items:center; justify-content:center;
+                               font-size:12px; font-weight:600; color:var(--fg);
+                               font-variant-numeric:tabular-nums; letter-spacing:.3px; }
+  .m-course.is-part.is-b { margin-top:var(--sp); }
+  .m-course.is-part.is-offweek { background:transparent; }
+  .m-course.is-part.is-offweek .m-cband { background:#eceff4; border-left-color:#aab2c0; }
+  /* 作息行：跟着课程时间线穿插显示(起床/早炼/早餐/午餐/午休/晚餐/就寝/熄灯) */
+  .m-misc { display:flex; align-items:center; gap:9px; background:#f1f4fa; border-radius:8px;
+            padding:6px 11px; margin:0 0 6px; font-size:12px; }
+  .m-misc-t { color:#8b95a8; font-size:11px; font-variant-numeric:tabular-nums; flex:0 0 auto; }
+  .m-misc-n { color:#3c4557; font-weight:600; letter-spacing:.5px; }
+  .m-none { background:#fff; border-radius:12px; padding:26px 14px; text-align:center; color:#98a1b3;
+            font-size:13px; box-shadow:0 4px 18px rgba(23,37,84,.08); }
+  .m-item { background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:10px;
+            box-shadow:0 3px 14px rgba(23,37,84,.07); }
+  .m-item-hd { display:flex; align-items:center; font-size:14.5px; font-weight:700; color:#1f2430;
+               margin-bottom:7px; line-height:1.4; }
+  .m-item-row { display:flex; font-size:12.5px; line-height:1.75; color:#3c4557; }
+  .m-item-row span { flex:0 0 78px; color:#98a1b3; }
+  .m-item-row em { flex:1 1 auto; font-style:normal; }
+  .m-item.is-offweek { background:#eceff4; }
+  .m-item.is-offweek .m-item-hd { color:#98a1b3; }
+  .m-item.is-offweek .m-item-row { color:#a8b1c2; }
+  .m-item.is-offweek .dot { opacity:.45; }
+  /* 底部：选择设备 + 安装指引 */
+  .mode-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px;
+              margin-top:22px; font-size:12px; color:#98a1b3; }
+  .mode-switch { font:inherit; font-size:12px; cursor:pointer; color:#1f2d5a; background:#fff;
+                 border:1px solid #d7deeb; border-radius:7px; padding:5px 13px; }
+  .mode-switch:hover { background:#eef2fa; }
+  .mode-switch.is-on { background:#1f2d5a; border-color:#1f2d5a; color:#fff; }
+  .mode-switch.is-on:hover { background:#2b3d75; border-color:#2b3d75; }
+  /* 底部：安装指引(跟着上面的设备选择切换) */
+  .dev-guide { margin-top:14px; }
+  .dg-head { font-size:13.5px; font-weight:700; color:#1f2430; }
+  .dg-sub { margin:7px 0 12px; font-size:11.5px; line-height:1.65; color:#98a1b3; }
+  .dg-body { display:none; }
+  .dg-body.is-on { display:block; }
+  .dg-steps { margin:0; padding:0; list-style:none; counter-reset:dg; }
+  .dg-steps li { position:relative; padding-left:25px; margin:0 0 9px; font-size:12.5px;
+                 line-height:1.75; color:#3c4557; counter-increment:dg; }
+  .dg-steps li:last-child { margin-bottom:0; }
+  .dg-steps li::before { content:counter(dg); position:absolute; left:0; top:4px; width:17px;
+                         height:17px; line-height:17px; text-align:center; font-size:10.5px;
+                         font-weight:700; color:#fff; background:#1f2d5a; border-radius:50%; }
+  .dg-steps b { color:#1f2d5a; }
+  .dg-note { margin:13px 0 0; padding-top:10px; border-top:1px dashed #e3e8f2; font-size:11.5px;
+             line-height:1.7; color:#98a1b3; }
+  @media print { .dev-guide { display:none !important; } }
+  .mode-install { font:inherit; font-size:12px; cursor:pointer; color:#fff; background:#1f2d5a;
+                  border:1px solid #1f2d5a; border-radius:7px; padding:5px 13px; margin-left:6px; }
+  .mode-install:hover { background:#2b3d75; border-color:#2b3d75; }
+  @media print { .mode-install { display:none !important; } }
+  /* 兜底：窄屏却选了「电脑」时，课表可横向滚动而不是被压扁 */
+  @media (max-width:640px) {
+    html.mode-desktop .timetable-card { overflow-x:auto; }
+    html.mode-desktop table.timetable { min-width:620px; }
+    html.mode-desktop table.list { display:block; overflow-x:auto; }
+  }
+</style>
+<script>/* 尽早读取上次选择的设备，避免进入页面时闪一下封面 */
+(function(){try{var m=localStorage.getItem('dw_view_mode');
+if(m==='mobile'||m==='desktop'){document.documentElement.classList.add('mode-'+m,'ready');}}catch(e){}})();
+</script>
+</head>
+<body>
+
+<div class="cover" id="cover">
+  <div class="cover-box">
+    <div class="cover-badge">DEMO</div>
+    <div class="cover-title">课程表 Demo</div>
+    <p class="cover-sub">演示数据 · 课程与教师均为虚构<br>请选择你想看的版面</p>
+    <div class="cover-opts">
+      <button type="button" class="cover-btn" data-mode="mobile">
+        <span class="cb-ico">&#128241;</span>
+        <span class="cb-name">手机</span>
+        <span class="cb-desc">按天查看 · 字大清晰</span>
+      </button>
+      <button type="button" class="cover-btn" data-mode="desktop">
+        <span class="cb-ico">&#128187;</span>
+        <span class="cb-name">电脑</span>
+        <span class="cb-desc">完整课表 · 侧栏天气</span>
+      </button>
+    </div>
+    <p class="cover-tip">选择后会记住，下次直接进入</p>
+  </div>
+</div>
+
+<div class="page">
+  <header>
+    <div class="hd-main">
+      <h1>示例班级 · 课程表</h1>
+      <p class="sub">演示数据 · 课程与教师均为虚构 &nbsp;|&nbsp; 共 11 门课程</p>
+    </div>
+    <div class="wk-badge" id="wk-badge"><b>第 3 周</b><span>09/19–09/25</span></div>
+    <div class="clock">
+      <div class="clk-time" id="clk-time">--:--:--</div>
+      <div class="clk-wk" id="clk-week"><b>第 3 周</b><i>09/19–09/25</i></div>
+      <div class="clk-date" id="clk-date">正在获取时间…</div>
+      <div class="clk-zone">北京时间 · UTC+8</div>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <div class="sb-title">显示选项</div>
+    <label class="switch">
+      <input type="checkbox" data-g="zaolian" checked>
+      <span class="sb-label">早炼</span>
+      <span class="track"><span class="knob"></span></span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" data-g="zaodu" checked>
+      <span class="sb-label">早读</span>
+      <span class="track"><span class="knob"></span></span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" data-g="meal" checked>
+      <span class="sb-label">用餐</span>
+      <span class="track"><span class="knob"></span></span>
+    </label>
+    <label class="switch">
+      <input type="checkbox" data-g="life" checked>
+      <span class="sb-label">作息</span>
+      <span class="track"><span class="knob"></span></span>
+    </label>
+    <p class="sb-hint">关闭后隐藏对应行，效果同 Excel 左侧折叠按钮</p>
+    <div class="sb-actions">
+      <button type="button" data-all="on">全部显示</button>
+      <button type="button" data-all="off">全部隐藏</button>
+    </div>
+    <div class="sb-sep"></div>
+    <label class="switch sw-wk">
+      <input type="checkbox" id="wk-toggle" checked>
+      <span class="sb-label">标注本周状态</span>
+      <span class="track"><span class="knob"></span></span>
+    </label>
+    <p class="sb-hint sb-hint-wk">「标注本周状态」控制非本周课程的灰色提示。</p>
+  </aside>
+
+  <aside class="weather">
+    <div class="wx-head">
+      <span class="wx-title" id="wx-title">访问地 · 天气</span>
+      <button type="button" class="wx-refresh" id="wx-refresh" title="刷新天气"><span class="wx-rf">&#8635;</span></button>
+    </div>
+    <div class="wx-loc" id="wx-loc">正在定位…</div>
+    <div class="wx-msg" id="wx-loading">正在获取天气…</div>
+    <div class="wx-msg is-hidden" id="wx-error">
+      <div>天气获取失败(本页需要联网)</div>
+      <button type="button" id="wx-retry">重试</button>
+    </div>
+    <div id="wx-body" class="is-hidden">
+      <div class="wx-now">
+        <div class="wx-ico" id="wx-ico">&#127777;&#65039;</div>
+        <div>
+          <div class="wx-temp" id="wx-temp">--&deg;</div>
+          <div class="wx-desc" id="wx-desc">--</div>
+        </div>
+      </div>
+      <div class="wx-meta" id="wx-meta"></div>
+      <div class="wx-today" id="wx-today"></div>
+      <div class="wx-tip lv0" id="wx-tip">&mdash;</div>
+      <div class="wx-tip-sub" id="wx-tip-sub"></div>
+      <div class="wx-note">仅为预测，建议备伞！</div>
+      <button type="button" class="wx-more" id="wx-more" aria-expanded="false">展开天气详情</button>
+      <div class="wx-detail" id="wx-detail">
+        <div class="wx-sub" id="wx-sub">分时预报</div>
+        <div class="wx-seg" id="wx-seg">
+          <button type="button" class="wx-seg-b" data-span="6">6 小时</button>
+          <button type="button" class="wx-seg-b" data-span="12">12 小时</button>
+          <button type="button" class="wx-seg-b" data-span="24">24 小时</button>
+        </div>
+        <div class="wx-hourly" id="wx-hourly"></div>
+        <div class="wx-updated" id="wx-updated"></div>
+        <div class="wx-src" id="wx-src"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="m-wrap">
+    <div class="m-tabs"><button type="button" class="m-tab" data-d="一">周一</button><button type="button" class="m-tab" data-d="二">周二</button><button type="button" class="m-tab" data-d="三">周三</button><button type="button" class="m-tab" data-d="四">周四</button><button type="button" class="m-tab" data-d="五">周五</button></div>
+    <div class="m-hint" id="m-hint">点上面的星期，查看当天课程与作息</div>
+    <div class="m-day" data-d="一"><div class="m-misc m-life"><span class="m-misc-t">上午 06:30</span><span class="m-misc-n">起床</span></div><div class="m-misc m-zaolian"><span class="m-misc-t">上午 06:40-06:50</span><span class="m-misc-n">早炼</span></div><div class="m-misc m-meal"><span class="m-misc-t">上午 06:50-07:50</span><span class="m-misc-n">早餐</span></div><div class="m-misc m-zaodu" data-from="3"><span class="m-misc-t">上午 07:50-08:00</span><span class="m-misc-n">早读<span class="misc-from">第3周起</span></span></div><div class="m-slot is-empty"><div class="m-hd"><b>1-2 节</b><span>上午 08:20-09:50</span></div><div class="m-empty">无课</div></div><div class="m-slot is-empty"><div class="m-hd"><b>3-4 节</b><span>上午 10:10-11:40</span></div><div class="m-empty">无课</div></div><div class="m-misc m-meal"><span class="m-misc-t">中午 11:40-12:50</span><span class="m-misc-n">午餐</span></div><div class="m-misc m-life"><span class="m-misc-t">中午 12:50-13:40</span><span class="m-misc-n">午休</span></div><div class="m-slot is-empty"><div class="m-hd"><b>5-6 节</b><span>下午 13:50-15:20</span></div><div class="m-empty">无课</div></div><div class="m-slot"><div class="m-hd"><b>7-8 节</b><span>下午 15:40-17:10</span></div><div class="m-course" data-wk="2-15" style="--bg:#e8f0fe;--fg:#1967d2"><div class="m-cn">设计思维基础</div><div class="m-cm">教师 A</div><div class="m-cm">示例楼A401</div><div class="m-cm">2-15周(7-8节)</div></div></div><div class="m-misc m-meal"><span class="m-misc-t">晚上 17:10-18:30</span><span class="m-misc-n">晚餐</span></div><div class="m-slot"><div class="m-hd"><b>9-11 节</b><span>晚上 18:40-21:00</span></div><div class="m-course" data-wk="3" style="--bg:#fce8e6;--fg:#c5221f"><div class="m-cn">数据分析入门</div><div class="m-cm">教师 B</div><div class="m-cm">示例楼B203</div><div class="m-cm">3周(9-11节)</div></div></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:00</span><span class="m-misc-n">就寝</span></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:10</span><span class="m-misc-n">熄灯</span></div></div><div class="m-day" data-d="二"><div class="m-misc m-life"><span class="m-misc-t">上午 06:30</span><span class="m-misc-n">起床</span></div><div class="m-misc m-zaolian"><span class="m-misc-t">上午 06:40-06:50</span><span class="m-misc-n">早炼</span></div><div class="m-misc m-meal"><span class="m-misc-t">上午 06:50-07:50</span><span class="m-misc-n">早餐</span></div><div class="m-misc m-zaodu" data-from="3"><span class="m-misc-t">上午 07:50-08:00</span><span class="m-misc-n">早读<span class="misc-from">第3周起</span></span></div><div class="m-slot"><div class="m-hd"><b>1-2 节</b><span>上午 08:20-09:50</span></div><div class="m-course" data-wk="2-15" style="--bg:#e8f0fe;--fg:#1967d2"><div class="m-cn">设计思维基础</div><div class="m-cm">教师 A</div><div class="m-cm">示例楼A401</div><div class="m-cm">2-15周(1-2节)</div></div></div><div class="m-slot is-empty"><div class="m-hd"><b>3-4 节</b><span>上午 10:10-11:40</span></div><div class="m-empty">无课</div></div><div class="m-misc m-meal"><span class="m-misc-t">中午 11:40-12:50</span><span class="m-misc-n">午餐</span></div><div class="m-misc m-life"><span class="m-misc-t">中午 12:50-13:40</span><span class="m-misc-n">午休</span></div><div class="m-slot"><div class="m-hd"><b>5-6 节</b><span>下午 13:50-15:20</span></div><div class="m-course is-part is-b" data-wk="2-15" style="--bg:#fef7e0;--fg:#b06000;--h:42px;--sp:42px" title="沟通与表达 · 教师 C · 示例楼B203 · 2-15周(6-8节)" aria-label="沟通与表达 · 教师 C · 示例楼B203 · 2-15周(6-8节)"><div class="m-cband">14:40-15:20</div></div></div><div class="m-slot"><div class="m-hd"><b>7-8 节</b><span>下午 15:40-17:10</span></div><div class="m-course" data-wk="2-15" style="--bg:#fef7e0;--fg:#b06000"><div class="m-cn">沟通与表达</div><div class="m-cm">教师 C</div><div class="m-cm">示例楼B203</div><div class="m-cm">2-15周(6-8节)</div></div></div><div class="m-misc m-meal"><span class="m-misc-t">晚上 17:10-18:30</span><span class="m-misc-n">晚餐</span></div><div class="m-slot"><div class="m-hd"><b>9-11 节</b><span>晚上 18:40-21:00</span></div><div class="m-course" data-wk="2-15" style="--bg:#e6f4ea;--fg:#137333"><div class="m-cn">项目管理基础</div><div class="m-cm">教师 D</div><div class="m-cm">示例楼C624</div><div class="m-cm">2-15周(9-10节)</div></div></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:00</span><span class="m-misc-n">就寝</span></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:10</span><span class="m-misc-n">熄灯</span></div></div><div class="m-day" data-d="三"><div class="m-misc m-life"><span class="m-misc-t">上午 06:30</span><span class="m-misc-n">起床</span></div><div class="m-misc m-zaolian"><span class="m-misc-t">上午 06:40-06:50</span><span class="m-misc-n">早炼</span></div><div class="m-misc m-meal"><span class="m-misc-t">上午 06:50-07:50</span><span class="m-misc-n">早餐</span></div><div class="m-misc m-zaodu" data-from="3"><span class="m-misc-t">上午 07:50-08:00</span><span class="m-misc-n">早读<span class="misc-from">第3周起</span></span></div><div class="m-slot"><div class="m-hd"><b>1-2 节</b><span>上午 08:20-09:50</span></div><div class="m-course" data-wk="2-16" style="--bg:#f3e8fd;--fg:#8430ce"><div class="m-cn">视觉叙事</div><div class="m-cm">教师 E</div><div class="m-cm">示例楼D401</div><div class="m-cm">2-16周(1-2节)</div></div></div><div class="m-slot is-empty"><div class="m-hd"><b>3-4 节</b><span>上午 10:10-11:40</span></div><div class="m-empty">无课</div></div><div class="m-misc m-meal"><span class="m-misc-t">中午 11:40-12:50</span><span class="m-misc-n">午餐</span></div><div class="m-misc m-life"><span class="m-misc-t">中午 12:50-13:40</span><span class="m-misc-n">午休</span></div><div class="m-slot"><div class="m-hd"><b>5-6 节</b><span>下午 13:50-15:20</span></div><div class="m-course" data-wk="2-15" style="--bg:#e0f7fa;--fg:#00695c"><div class="m-cn">编程基础</div><div class="m-cm">教师 F</div><div class="m-cm">示例楼A401</div><div class="m-cm">2-15周(5-6节)</div></div></div><div class="m-slot"><div class="m-hd"><b>7-8 节</b><span>下午 15:40-17:10</span></div><div class="m-course" data-wk="1-8" style="--bg:#fce4ec;--fg:#c2185b"><div class="m-cn">研究方法</div><div class="m-cm">教师 G</div><div class="m-cm">示例楼A218</div><div class="m-cm">1-8周(7-8节)</div></div></div><div class="m-misc m-meal"><span class="m-misc-t">晚上 17:10-18:30</span><span class="m-misc-n">晚餐</span></div><div class="m-slot is-empty"><div class="m-hd"><b>9-11 节</b><span>晚上 18:40-21:00</span></div><div class="m-empty">无课</div></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:00</span><span class="m-misc-n">就寝</span></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:10</span><span class="m-misc-n">熄灯</span></div></div><div class="m-day" data-d="四"><div class="m-misc m-life"><span class="m-misc-t">上午 06:30</span><span class="m-misc-n">起床</span></div><div class="m-misc m-zaolian"><span class="m-misc-t">上午 06:40-06:50</span><span class="m-misc-n">早炼</span></div><div class="m-misc m-meal"><span class="m-misc-t">上午 06:50-07:50</span><span class="m-misc-n">早餐</span></div><div class="m-misc m-zaodu" data-from="3"><span class="m-misc-t">上午 07:50-08:00</span><span class="m-misc-n">早读<span class="misc-from">第3周起</span></span></div><div class="m-slot is-empty"><div class="m-hd"><b>1-2 节</b><span>上午 08:20-09:50</span></div><div class="m-empty">无课</div></div><div class="m-slot is-empty"><div class="m-hd"><b>3-4 节</b><span>上午 10:10-11:40</span></div><div class="m-empty">无课</div></div><div class="m-misc m-meal"><span class="m-misc-t">中午 11:40-12:50</span><span class="m-misc-n">午餐</span></div><div class="m-misc m-life"><span class="m-misc-t">中午 12:50-13:40</span><span class="m-misc-n">午休</span></div><div class="m-slot"><div class="m-hd"><b>5-6 节</b><span>下午 13:50-15:20</span></div><div class="m-course" data-wk="9-15" style="--bg:#e8eaf6;--fg:#3949ab"><div class="m-cn">摄影基础</div><div class="m-cm">教师 I</div><div class="m-cm">示例楼D416</div><div class="m-cm">9-15周(5-6节)</div></div></div><div class="m-slot is-empty"><div class="m-hd"><b>7-8 节</b><span>下午 15:40-17:10</span></div><div class="m-empty">无课</div></div><div class="m-misc m-meal"><span class="m-misc-t">晚上 17:10-18:30</span><span class="m-misc-n">晚餐</span></div><div class="m-slot"><div class="m-hd"><b>9-11 节</b><span>晚上 18:40-21:00</span></div><div class="m-course" data-wk="4-14" style="--bg:#fff3e0;--fg:#e65100"><div class="m-cn">心理学导论</div><div class="m-cm">教师 J</div><div class="m-cm">示例楼A218</div><div class="m-cm">4-14周(9-11节)</div></div></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:00</span><span class="m-misc-n">就寝</span></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:10</span><span class="m-misc-n">熄灯</span></div></div><div class="m-day" data-d="五"><div class="m-misc m-life"><span class="m-misc-t">上午 06:30</span><span class="m-misc-n">起床</span></div><div class="m-misc m-zaolian"><span class="m-misc-t">上午 06:40-06:50</span><span class="m-misc-n">早炼</span></div><div class="m-misc m-meal"><span class="m-misc-t">上午 06:50-07:50</span><span class="m-misc-n">早餐</span></div><div class="m-misc m-zaodu" data-from="3"><span class="m-misc-t">上午 07:50-08:00</span><span class="m-misc-n">早读<span class="misc-from">第3周起</span></span></div><div class="m-slot"><div class="m-hd"><b>1-2 节</b><span>上午 08:20-09:50</span></div><div class="m-course" data-wk="3,6-10" style="--bg:#efebe9;--fg:#5d4037"><div class="m-cn">公众演讲</div><div class="m-cm">教师 H</div><div class="m-cm">示例楼A109</div><div class="m-cm">3周,6-10周(1-2节)</div></div></div><div class="m-slot"><div class="m-hd"><b>3-4 节</b><span>上午 10:10-11:40</span></div><div class="m-course is-part is-t" data-wk="3,6-10" style="--bg:#efebe9;--fg:#5d4037;--h:42px;--sp:42px" title="公众演讲 · 教师 H · 示例楼A109 · 3周,6-10周(第3节 10:10-10:50)" aria-label="公众演讲 · 教师 H · 示例楼A109 · 3周,6-10周(第3节 10:10-10:50)"><div class="m-cband">10:10-10:50</div></div></div><div class="m-misc m-meal"><span class="m-misc-t">中午 11:40-12:50</span><span class="m-misc-n">午餐</span></div><div class="m-misc m-life"><span class="m-misc-t">中午 12:50-13:40</span><span class="m-misc-n">午休</span></div><div class="m-slot is-empty"><div class="m-hd"><b>5-6 节</b><span>下午 13:50-15:20</span></div><div class="m-empty">无课</div></div><div class="m-slot"><div class="m-hd"><b>7-8 节</b><span>下午 15:40-17:10</span></div><div class="m-course" data-wk="2-14,17-18" style="--bg:#eceff1;--fg:#37474f"><div class="m-cn">体育锻炼</div><div class="m-cm">未排地点</div><div class="m-cm">2-14周,17-18周(7-8节)</div></div></div><div class="m-misc m-meal"><span class="m-misc-t">晚上 17:10-18:30</span><span class="m-misc-n">晚餐</span></div><div class="m-slot is-empty"><div class="m-hd"><b>9-11 节</b><span>晚上 18:40-21:00</span></div><div class="m-empty">无课</div></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:00</span><span class="m-misc-n">就寝</span></div><div class="m-misc m-life"><span class="m-misc-t">晚上 23:10</span><span class="m-misc-n">熄灯</span></div></div>
+  </div>
+
+  <div class="card timetable-card">
+    <table class="timetable">
+      <thead><tr><th class="corner">节次</th><th>周一</th><th>周二</th><th>周三</th><th>周四</th><th>周五</th></tr></thead>
+      <tbody><tr class="row-misc m-life"><th class="blk misc-blk"><span class="misc-time">上午 06:30</span></th><td class="misc-cell" colspan="5">起床</td></tr><tr class="row-misc m-zaolian"><th class="blk misc-blk"><span class="misc-time">上午 06:40-06:50</span></th><td class="misc-cell" colspan="5">早炼</td></tr><tr class="row-misc m-meal"><th class="blk misc-blk"><span class="misc-time">上午 06:50-07:50</span></th><td class="misc-cell" colspan="5">早餐</td></tr><tr class="row-misc m-zaodu" data-from="3"><th class="blk misc-blk"><span class="misc-time">上午 07:50-08:00</span></th><td class="misc-cell" colspan="5">早读<span class="misc-from">第3周起</span></td></tr><tr><th class="blk"><span class="blk-main">1-2 节</span><span class="blk-time">上午 08:20-09:50</span></th><td class="empty"></td><td><div class="course" data-wk="2-15" style="--bg:#e8f0fe;--fg:#1967d2"><div class="cname">设计思维基础</div><div class="cmeta">教师 A</div><div class="cmeta">示例楼A401</div><div class="cmeta">2-15周(1-2节)</div></div></td><td><div class="course" data-wk="2-16" style="--bg:#f3e8fd;--fg:#8430ce"><div class="cname">视觉叙事</div><div class="cmeta">教师 E</div><div class="cmeta">示例楼D401</div><div class="cmeta">2-16周(1-2节)</div></div></td><td class="empty"></td><td><div class="course" data-wk="3,6-10" style="--bg:#efebe9;--fg:#5d4037"><div class="cname">公众演讲</div><div class="cmeta">教师 H</div><div class="cmeta">示例楼A109</div><div class="cmeta">3周,6-10周(1-2节)</div></div></td></tr><tr><th class="blk"><span class="blk-main">3-4 节</span><span class="blk-time">上午 10:10-11:40</span></th><td class="empty"></td><td class="empty"></td><td class="empty"></td><td class="empty"></td><td><div class="course is-part is-t" data-wk="3,6-10" style="--bg:#efebe9;--fg:#5d4037;--h:50%" title="公众演讲 · 教师 H · 示例楼A109 · 3周,6-10周(第3节 10:10-10:50)" aria-label="公众演讲 · 教师 H · 示例楼A109 · 3周,6-10周(第3节 10:10-10:50)"><div class="cband">10:10-10:50</div></div></td></tr><tr class="row-misc m-meal"><th class="blk misc-blk"><span class="misc-time">中午 11:40-12:50</span></th><td class="misc-cell" colspan="5">午餐</td></tr><tr class="row-misc m-life"><th class="blk misc-blk"><span class="misc-time">中午 12:50-13:40</span></th><td class="misc-cell" colspan="5">午休</td></tr><tr><th class="blk"><span class="blk-main">5-6 节</span><span class="blk-time">下午 13:50-15:20</span></th><td class="empty"></td><td><div class="course is-part is-b" data-wk="2-15" style="--bg:#fef7e0;--fg:#b06000;--h:50%" title="沟通与表达 · 教师 C · 示例楼B203 · 2-15周(6-8节)" aria-label="沟通与表达 · 教师 C · 示例楼B203 · 2-15周(6-8节)"><div class="cband">14:40-15:20</div></div></td><td><div class="course" data-wk="2-15" style="--bg:#e0f7fa;--fg:#00695c"><div class="cname">编程基础</div><div class="cmeta">教师 F</div><div class="cmeta">示例楼A401</div><div class="cmeta">2-15周(5-6节)</div></div></td><td><div class="course" data-wk="9-15" style="--bg:#e8eaf6;--fg:#3949ab"><div class="cname">摄影基础</div><div class="cmeta">教师 I</div><div class="cmeta">示例楼D416</div><div class="cmeta">9-15周(5-6节)</div></div></td><td class="empty"></td></tr><tr><th class="blk"><span class="blk-main">7-8 节</span><span class="blk-time">下午 15:40-17:10</span></th><td><div class="course" data-wk="2-15" style="--bg:#e8f0fe;--fg:#1967d2"><div class="cname">设计思维基础</div><div class="cmeta">教师 A</div><div class="cmeta">示例楼A401</div><div class="cmeta">2-15周(7-8节)</div></div></td><td><div class="course" data-wk="2-15" style="--bg:#fef7e0;--fg:#b06000"><div class="cname">沟通与表达</div><div class="cmeta">教师 C</div><div class="cmeta">示例楼B203</div><div class="cmeta">2-15周(6-8节)</div></div></td><td><div class="course" data-wk="1-8" style="--bg:#fce4ec;--fg:#c2185b"><div class="cname">研究方法</div><div class="cmeta">教师 G</div><div class="cmeta">示例楼A218</div><div class="cmeta">1-8周(7-8节)</div></div></td><td class="empty"></td><td><div class="course" data-wk="2-14,17-18" style="--bg:#eceff1;--fg:#37474f"><div class="cname">体育锻炼</div><div class="cmeta">未排地点</div><div class="cmeta">2-14周,17-18周(7-8节)</div></div></td></tr><tr class="row-misc m-meal"><th class="blk misc-blk"><span class="misc-time">晚上 17:10-18:30</span></th><td class="misc-cell" colspan="5">晚餐</td></tr><tr><th class="blk"><span class="blk-main">9-11 节</span><span class="blk-time">晚上 18:40-21:00</span></th><td><div class="course" data-wk="3" style="--bg:#fce8e6;--fg:#c5221f"><div class="cname">数据分析入门</div><div class="cmeta">教师 B</div><div class="cmeta">示例楼B203</div><div class="cmeta">3周(9-11节)</div></div></td><td><div class="course" data-wk="2-15" style="--bg:#e6f4ea;--fg:#137333"><div class="cname">项目管理基础</div><div class="cmeta">教师 D</div><div class="cmeta">示例楼C624</div><div class="cmeta">2-15周(9-10节)</div></div></td><td class="empty"></td><td><div class="course" data-wk="4-14" style="--bg:#fff3e0;--fg:#e65100"><div class="cname">心理学导论</div><div class="cmeta">教师 J</div><div class="cmeta">示例楼A218</div><div class="cmeta">4-14周(9-11节)</div></div></td><td class="empty"></td></tr><tr class="row-misc m-life"><th class="blk misc-blk"><span class="misc-time">晚上 23:00</span></th><td class="misc-cell" colspan="5">就寝</td></tr><tr class="row-misc m-life"><th class="blk misc-blk"><span class="misc-time">晚上 23:10</span></th><td class="misc-cell" colspan="5">熄灯</td></tr></tbody>
+    </table>
+  </div>
+
+  <h2>课程图例</h2>
+  <div class="card legend"><span class="lg"><i style="background:#e8f0fe;border-color:#1967d2"></i>设计思维基础</span><span class="lg"><i style="background:#fce8e6;border-color:#c5221f"></i>数据分析入门</span><span class="lg"><i style="background:#fef7e0;border-color:#b06000"></i>沟通与表达</span><span class="lg"><i style="background:#e6f4ea;border-color:#137333"></i>项目管理基础</span><span class="lg"><i style="background:#f3e8fd;border-color:#8430ce"></i>视觉叙事</span><span class="lg"><i style="background:#e0f7fa;border-color:#00695c"></i>编程基础</span><span class="lg"><i style="background:#fce4ec;border-color:#c2185b"></i>研究方法</span><span class="lg"><i style="background:#efebe9;border-color:#5d4037"></i>公众演讲</span><span class="lg"><i style="background:#e8eaf6;border-color:#3949ab"></i>摄影基础</span><span class="lg"><i style="background:#fff3e0;border-color:#e65100"></i>心理学导论</span><span class="lg"><i style="background:#eceff1;border-color:#37474f"></i>体育锻炼</span></div>
+
+  <h2 class="h2-list">课程清单</h2>
+  <div class="card list-card">
+    <table class="list">
+      <thead><tr><th>课程名称</th><th>任课教师</th><th>上课地点</th><th>上课时间</th><th>周次</th><th>学分</th><th>考核方式</th></tr></thead>
+      <tbody><tr class="crow" data-lwk="2-15"><td class="cn"><span class="dot" style="background:#1967d2"></span>设计思维基础</td><td>教师 A</td><td>示例楼A401</td><td>周一 7-8节、周二 1-2节</td><td>2-15周(7-8节)</td><td>4.0</td><td>考试</td></tr><tr class="crow" data-lwk="3"><td class="cn"><span class="dot" style="background:#c5221f"></span>数据分析入门</td><td>教师 B</td><td>示例楼B203</td><td>周一 9-11节</td><td>3周(9-11节)</td><td>0.25</td><td>考查</td></tr><tr class="crow" data-lwk="2-15"><td class="cn"><span class="dot" style="background:#b06000"></span>沟通与表达</td><td>教师 C</td><td>示例楼B203</td><td>周二 6-8节</td><td>2-15周(6-8节)</td><td>3.0</td><td>考试</td></tr><tr class="crow" data-lwk="2-15"><td class="cn"><span class="dot" style="background:#137333"></span>项目管理基础</td><td>教师 D</td><td>示例楼C624</td><td>周二 9-10节</td><td>2-15周(9-10节)</td><td>2.0</td><td>考查</td></tr><tr class="crow" data-lwk="2-16"><td class="cn"><span class="dot" style="background:#8430ce"></span>视觉叙事</td><td>教师 E</td><td>示例楼D401</td><td>周三 1-2节</td><td>2-16周(1-2节)</td><td>2.0</td><td>考查</td></tr><tr class="crow" data-lwk="2-15"><td class="cn"><span class="dot" style="background:#00695c"></span>编程基础</td><td>教师 F</td><td>示例楼A401</td><td>周三 5-6节</td><td>2-15周(5-6节)</td><td>2.0</td><td>考查</td></tr><tr class="crow" data-lwk="1-8"><td class="cn"><span class="dot" style="background:#c2185b"></span>研究方法</td><td>教师 G</td><td>示例楼A218</td><td>周三 7-8节</td><td>1-8周(7-8节)</td><td>1.0</td><td>考查</td></tr><tr class="crow" data-lwk="3,6-10"><td class="cn"><span class="dot" style="background:#5d4037"></span>公众演讲</td><td>教师 H</td><td>示例楼A109</td><td>周五 1-3节</td><td>3周,6-10周(1-3节)</td><td>2.0</td><td>考试</td></tr><tr class="crow" data-lwk="9-15"><td class="cn"><span class="dot" style="background:#3949ab"></span>摄影基础</td><td>教师 I</td><td>示例楼D416</td><td>周四 5-6节</td><td>9-15周(5-6节)</td><td>1.0</td><td>考查</td></tr><tr class="crow" data-lwk="4-14"><td class="cn"><span class="dot" style="background:#e65100"></span>心理学导论</td><td>教师 J</td><td>示例楼A218</td><td>周四 9-11节</td><td>4-14周(9-11节)</td><td>2.0</td><td>考查</td></tr><tr class="crow" data-lwk="2-14,17-18"><td class="cn"><span class="dot" style="background:#37474f"></span>体育锻炼</td><td>—</td><td>未排地点</td><td>周五 7-8节</td><td>2-14周,17-18周(7-8节)</td><td>—</td><td>未安排</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="m-list"><div class="m-item" data-lwk="2-15"><div class="m-item-hd"><i class="dot" style="background:#1967d2"></i>设计思维基础</div><div class="m-item-row"><span>任课教师</span><em>教师 A</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼A401</em></div><div class="m-item-row"><span>上课时间</span><em>周一 7-8节、周二 1-2节</em></div><div class="m-item-row"><span>周次</span><em>2-15周(7-8节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>4.0 / 考试</em></div></div><div class="m-item" data-lwk="3"><div class="m-item-hd"><i class="dot" style="background:#c5221f"></i>数据分析入门</div><div class="m-item-row"><span>任课教师</span><em>教师 B</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼B203</em></div><div class="m-item-row"><span>上课时间</span><em>周一 9-11节</em></div><div class="m-item-row"><span>周次</span><em>3周(9-11节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>0.25 / 考查</em></div></div><div class="m-item" data-lwk="2-15"><div class="m-item-hd"><i class="dot" style="background:#b06000"></i>沟通与表达</div><div class="m-item-row"><span>任课教师</span><em>教师 C</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼B203</em></div><div class="m-item-row"><span>上课时间</span><em>周二 6-8节</em></div><div class="m-item-row"><span>周次</span><em>2-15周(6-8节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>3.0 / 考试</em></div></div><div class="m-item" data-lwk="2-15"><div class="m-item-hd"><i class="dot" style="background:#137333"></i>项目管理基础</div><div class="m-item-row"><span>任课教师</span><em>教师 D</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼C624</em></div><div class="m-item-row"><span>上课时间</span><em>周二 9-10节</em></div><div class="m-item-row"><span>周次</span><em>2-15周(9-10节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>2.0 / 考查</em></div></div><div class="m-item" data-lwk="2-16"><div class="m-item-hd"><i class="dot" style="background:#8430ce"></i>视觉叙事</div><div class="m-item-row"><span>任课教师</span><em>教师 E</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼D401</em></div><div class="m-item-row"><span>上课时间</span><em>周三 1-2节</em></div><div class="m-item-row"><span>周次</span><em>2-16周(1-2节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>2.0 / 考查</em></div></div><div class="m-item" data-lwk="2-15"><div class="m-item-hd"><i class="dot" style="background:#00695c"></i>编程基础</div><div class="m-item-row"><span>任课教师</span><em>教师 F</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼A401</em></div><div class="m-item-row"><span>上课时间</span><em>周三 5-6节</em></div><div class="m-item-row"><span>周次</span><em>2-15周(5-6节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>2.0 / 考查</em></div></div><div class="m-item" data-lwk="1-8"><div class="m-item-hd"><i class="dot" style="background:#c2185b"></i>研究方法</div><div class="m-item-row"><span>任课教师</span><em>教师 G</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼A218</em></div><div class="m-item-row"><span>上课时间</span><em>周三 7-8节</em></div><div class="m-item-row"><span>周次</span><em>1-8周(7-8节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>1.0 / 考查</em></div></div><div class="m-item" data-lwk="3,6-10"><div class="m-item-hd"><i class="dot" style="background:#5d4037"></i>公众演讲</div><div class="m-item-row"><span>任课教师</span><em>教师 H</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼A109</em></div><div class="m-item-row"><span>上课时间</span><em>周五 1-3节</em></div><div class="m-item-row"><span>周次</span><em>3周,6-10周(1-3节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>2.0 / 考试</em></div></div><div class="m-item" data-lwk="9-15"><div class="m-item-hd"><i class="dot" style="background:#3949ab"></i>摄影基础</div><div class="m-item-row"><span>任课教师</span><em>教师 I</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼D416</em></div><div class="m-item-row"><span>上课时间</span><em>周四 5-6节</em></div><div class="m-item-row"><span>周次</span><em>9-15周(5-6节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>1.0 / 考查</em></div></div><div class="m-item" data-lwk="4-14"><div class="m-item-hd"><i class="dot" style="background:#e65100"></i>心理学导论</div><div class="m-item-row"><span>任课教师</span><em>教师 J</em></div><div class="m-item-row"><span>上课地点</span><em>示例楼A218</em></div><div class="m-item-row"><span>上课时间</span><em>周四 9-11节</em></div><div class="m-item-row"><span>周次</span><em>4-14周(9-11节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>2.0 / 考查</em></div></div><div class="m-item" data-lwk="2-14,17-18"><div class="m-item-hd"><i class="dot" style="background:#37474f"></i>体育锻炼</div><div class="m-item-row"><span>任课教师</span><em>—</em></div><div class="m-item-row"><span>上课地点</span><em>未排地点</em></div><div class="m-item-row"><span>上课时间</span><em>周五 7-8节</em></div><div class="m-item-row"><span>周次</span><em>2-14周,17-18周(7-8节)</em></div><div class="m-item-row"><span>学分 / 考核</span><em>— / 未安排</em></div></div></div>
+
+  <div class="mode-bar">
+    <span>你的设备：</span>
+    <button type="button" class="mode-switch" data-mode="mobile" data-dev="android">安卓</button>
+    <button type="button" class="mode-switch" data-mode="mobile" data-dev="iphone">iPhone</button>
+    <button type="button" class="mode-switch" data-mode="desktop" data-dev="desktop">Windows / macOS</button>
+    <button type="button" class="mode-install is-hidden" id="pwa-install" title="把课表装成独立 App">安装到桌面</button>
+  </div>
+
+  <div class="card dev-guide" id="dev-guide">
+    <div class="dg-head">装到手机 / 电脑上，像 App 一样打开</div>
+    <p class="dg-sub">点上面的设备名切换步骤 · 装好后主屏 / 桌面就有独立图标，打开是全屏，没有地址栏</p>
+
+    <div class="dg-body is-on" data-dev="android">
+      <ol class="dg-steps">
+        <li>先在手机浏览器里打开课表网址(咱班用 <b>Edge</b> 就行，华为 / 小米自带浏览器、<b>Chrome</b> 也一样)。<b>在微信 / QQ / 抖音里点开的，先转出去</b>：点右上角 <b>&#8943;</b> →「在浏览器打开」。</li>
+        <li><b>Edge</b> 的菜单在底部那一行最右边的 <b>&#8942;</b>(部分版本在右上角)。</li>
+        <li>菜单里找「<b>添加至手机</b>」→ 点「添加」，主屏上就有课表图标了。如果菜单里有「<b>安装应用</b>」或「<b>安装到主屏幕</b>」，走那个更好：那是独立 App，打开全屏、没有浏览器界面。</li>
+        <li><b>华为 / 鸿蒙</b>机型没有 Google 服务，一般只会得到快捷方式而不是独立 App，这是系统限制，不影响看课表。</li>
+        <li>提示成功却在桌面找不到：左右翻页找一找，图标可能在桌面<b>文件夹</b>里；再长按桌面空白处 →「桌面设置」，检查是否开了「隐藏应用」或禁止创建快捷方式。</li>
+        <li>实在装不上也没关系：在浏览器里把这个网址<b>收藏</b>起来，一样随时能打开，断网也能看缓存下来的课表。</li>
+      </ol>
+    </div>
+
+    <div class="dg-body" data-dev="iphone">
+      <ol class="dg-steps">
+        <li>必须用 <b>Safari</b> 打开课表网址。在微信 / QQ 里点开的，先点右上角 <b>&#8943;</b> → 用浏览器打开。</li>
+        <li>点屏幕底部中间的「<b>分享</b>」按钮(方框加向上箭头)。</li>
+        <li>在菜单里往下找，选「<b>添加到主屏幕</b>」，再点右上角「添加」。</li>
+        <li>手机上是 <b>iOS 版 Edge / Chrome</b> 的话：点右上角 <b>&#8942;</b> →「<b>添加到主屏幕</b>」也能装；菜单里没这一项，就回上面用 Safari 那套步骤。</li>
+        <li>iPhone 不支持自动弹安装框，所以「安装到桌面」按钮在 iPhone 上不会出现，属正常。</li>
+      </ol>
+    </div>
+
+    <div class="dg-body" data-dev="desktop">
+      <ol class="dg-steps">
+        <li>电脑上用 <b>Chrome / Edge</b> 打开课表网址。</li>
+        <li>看地址栏右侧有没有 <b>&#8853;</b> 安装小图标，点它再点「安装」；找不到就点浏览器右上角 <b>&#8942;</b> →「安装 课程表 Demo」。</li>
+        <li>Windows 的安装弹窗里<b>一定要勾选「创建桌面快捷方式」</b>，不勾的话装完桌面上就没有图标(macOS 没有这一步)。</li>
+        <li>忘了勾选、桌面上没图标也不要紧：在地址栏输入 <b>edge://apps</b>(用 Chrome 就输 <b>chrome://apps</b>)→ 找到「<b>课程表 Demo</b>」→ 点它右下角的 <b>&#8942;</b> →「<b>创建桌面快捷方式</b>」。或者按 <b>Win</b> 键搜「课程表 Demo」→ 右键 →「<b>更多</b>」→「<b>打开文件位置</b>」→ 再右键那个图标 →「<b>发送到</b>」→「<b>桌面快捷方式</b>」。</li>
+        <li>装完开始菜单 / 程序坞 / 桌面都有独立图标，打开是没有浏览器边框的独立窗口；在任务栏图标上右键还能「<b>固定到任务栏</b>」，以后一点就开。</li>
+      </ol>
+    </div>
+
+    <p class="dg-note">装好后断网也能打开(显示上次缓存的课表)，联网时自动更新到最新版。</p>
+  </div>
+
+  <footer>演示数据 · 课程、教师、地点均为虚构 · 天气：Open-Meteo · 可安装 / 可离线</footer>
+</div>
+<script>
+/* ===== 显示选项：分组开关 + 一键全开/全关 ===== */
+(function () {
+  var boxes = [].slice.call(document.querySelectorAll('.switch input[data-g]'));
+  function apply(b) {
+    document.body.classList.toggle('hide-' + b.getAttribute('data-g'), !b.checked);
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', function () { apply(b); }); });
+  [].forEach.call(document.querySelectorAll('.sb-actions button'), function (btn) {
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('data-all') === 'on';
+      boxes.forEach(function (b) { b.checked = on; apply(b); });
+    });
+  });
+})();
+
+/* ===== 当前时间(北京时间，每秒刷新) ===== */
+(function () {
+  var TZ = 'Asia/Shanghai';
+  var elT = document.getElementById('clk-time'), elD = document.getElementById('clk-date');
+  if (!elT) return;
+  var WD = { Sun: '星期日', Mon: '星期一', Tue: '星期二', Wed: '星期三',
+             Thu: '星期四', Fri: '星期五', Sat: '星期六' };
+  function tick() {
+    var now = new Date();
+    var hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit',
+             minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+    var ymd = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric',
+              month: '2-digit', day: '2-digit' }).format(now).split('-');
+    var wd = WD[new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now)] || '';
+    elT.textContent = hm;
+    elD.innerHTML = ymd[0] + '年' + (+ymd[1]) + '月' + (+ymd[2]) + '日'
+                  + '<span class="clk-dow">' + wd + '</span>';
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+
+/* ===== 教学周：锚定 2026, 8, 19(周六)为第 3 周，每周六自动 +1 =====
+   本周有课的课程保持原色；本周不上的转灰并标注「第X周无课程安排」。
+   同一套逻辑同时管桌面端格子和手机端卡片。 */
+(function () {
+  var WK_ANCHOR = Date.UTC(2026, 8, 19);
+  var WK_BASE = 3;
+  var DAY = 86400000;
+  var bEl = document.getElementById('wk-badge');
+  var cEl = document.getElementById('clk-week');
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function weekInfo() {
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric',
+              month: '2-digit', day: '2-digit' }).format(new Date()).split('-');
+    var today = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    var k = Math.floor((today - WK_ANCHOR) / (7 * DAY));
+    return { week: Math.max(1, WK_BASE + k), start: WK_ANCHOR + k * 7 * DAY };
+  }
+
+  /* '2-15' / '3,6-10' 里是否含第 wk 周 */
+  function inWeek(spec, wk) {
+    if (!spec) { return true; }
+    var parts = spec.split(',');
+    for (var i = 0; i < parts.length; i++) {
+      var m = /^(\d+)(?:-(\d+))?$/.exec(parts[i].replace(/\s/g, ''));
+      if (!m) { continue; }
+      var a = +m[1], b = m[2] ? +m[2] : a;
+      if (wk >= a && wk <= b) { return true; }
+    }
+    return false;
+  }
+
+  function md(ms) {
+    var d = new Date(ms);
+    return pad2(d.getUTCMonth() + 1) + '/' + pad2(d.getUTCDate());
+  }
+
+  /* 「标注本周状态」开关：默认开，用户的选择记在 localStorage 里 */
+  var tEl = document.getElementById('wk-toggle');
+  var LSK = 'dw_week_status';
+  if (tEl) {
+    try { if (localStorage.getItem(LSK) === 'off') { tEl.checked = false; } } catch (e) {}
+    tEl.addEventListener('change', function () {
+      try { localStorage.setItem(LSK, tEl.checked ? 'on' : 'off'); } catch (e) {}
+      apply();
+    });
+  }
+
+  /* 课程清单(桌面表格行 + 手机卡片)：按各自的容器分组，记住原始先后顺序 */
+  var CROWS = [];
+  (function () {
+    var rows = document.querySelectorAll('[data-lwk]');
+    for (var i = 0; i < rows.length; i++) {
+      var box = rows[i].parentNode, rec = null;
+      for (var j = 0; j < CROWS.length; j++) {
+        if (CROWS[j].box === box) { rec = CROWS[j]; break; }
+      }
+      if (!rec) { rec = { box: box, rows: [] }; CROWS.push(rec); }
+      rec.rows.push(rows[i]);
+    }
+  })();
+
+  function apply() {
+    var info = weekInfo(), wk = info.week, i;
+    var on = !tEl || tEl.checked;
+    var els = document.querySelectorAll('[data-wk]');
+    for (i = 0; i < els.length; i++) {
+      var el = els[i];
+      var tag = el.querySelector('.wk-off');
+      if (on && !inWeek(el.getAttribute('data-wk'), wk)) {
+        el.classList.add('is-offweek');
+        if (!tag) {
+          tag = document.createElement('div');
+          tag.className = 'wk-off';
+          el.appendChild(tag);
+        }
+        tag.textContent = '第' + wk + '周无课程安排';
+      } else {
+        el.classList.remove('is-offweek');
+        if (tag) { el.removeChild(tag); }
+      }
+    }
+    /* 早读等「从第 N 周开始」的项目：还没到起始周就灰显并标出起始周 */
+    var notyet = document.querySelectorAll('[data-from]');
+    for (i = 0; i < notyet.length; i++) {
+      if (wk >= +notyet[i].getAttribute('data-from')) {
+        notyet[i].classList.remove('is-notyet');
+      } else {
+        notyet[i].classList.add('is-notyet');
+      }
+    }
+    /* 清单里本周不上课的行：灰化，并稳定排到清单最后(各自原有先后不变) */
+    for (i = 0; i < CROWS.length; i++) {
+      var keep = [], rest = [], box = CROWS[i].box, rws = CROWS[i].rows;
+      for (var j = 0; j < rws.length; j++) {
+        if (on && !inWeek(rws[j].getAttribute('data-lwk'), wk)) {
+          rws[j].classList.add('is-offweek');
+          rest.push(rws[j]);
+        } else {
+          rws[j].classList.remove('is-offweek');
+          keep.push(rws[j]);
+        }
+      }
+      var wanted = keep.concat(rest);
+      for (var k = 0; k < wanted.length; k++) { box.appendChild(wanted[k]); }
+    }
+    var rng = md(info.start) + '\u2013' + md(info.start + 6 * DAY);
+    if (bEl) { bEl.innerHTML = '<b>第 ' + wk + ' 周</b><span>' + rng + '</span>'; }
+    if (cEl) { cEl.innerHTML = '<b>第 ' + wk + ' 周</b><i>' + rng + '</i>'; }
+  }
+  apply();
+  setInterval(apply, 30000);
+})();
+
+/* ===== 当前位置天气 + 带伞提醒 =====
+   与班级、校区无关：先按访问者 IP 定位到所在城市，再用该坐标取当地天气
+   (Open-Meteo，免密钥、允许跨域)。两个定位源都失败时使用示例坐标，
+   不影响时钟、课表等其它模块。 */
+(function () {
+  /* 定位源：主 ipwho.is，备用 ipapi.co(字段名略有差别，解析时兼容) */
+  var GEO = ['https://ipinfo.io/json', 'https://freeipapi.com/api/json', 'https://ipwho.is/'];
+  var LOC_KEY = 'dw_wx_loc';            /* 记住上次定位结果 */
+  var LOC_TTL = 6 * 60 * 60 * 1000;     /* 6 小时内直接用缓存 */
+  var LOC_FRESH = 3 * 60 * 60 * 1000;   /* 超过 3 小时顺手校准一次 */
+
+  var WMO = { 0: ['晴', '☀️'], 1: ['大部晴朗', '🌤️'], 2: ['局部多云', '⛅'], 3: ['阴', '☁️'],
+    45: ['有雾', '🌫️'], 48: ['雾凇', '🌫️'],
+    51: ['小毛毛雨', '🌦️'], 53: ['毛毛雨', '🌦️'], 55: ['大毛毛雨', '🌧️'],
+    56: ['冻毛毛雨', '🌧️'], 57: ['强冻毛毛雨', '🌧️'],
+    61: ['小雨', '🌦️'], 63: ['中雨', '🌧️'], 65: ['大雨', '🌧️'],
+    66: ['冻雨', '🌧️'], 67: ['强冻雨', '🌧️'],
+    71: ['小雪', '🌨️'], 73: ['中雪', '🌨️'], 75: ['大雪', '❄️'], 77: ['米雪', '🌨️'],
+    80: ['小阵雨', '🌦️'], 81: ['阵雨', '🌧️'], 82: ['强阵雨', '⛈️'],
+    85: ['小阵雪', '🌨️'], 86: ['强阵雪', '❄️'],
+    95: ['雷阵雨', '⛈️'], 96: ['雷阵雨伴冰雹', '⛈️'], 99: ['强雷暴伴冰雹', '⛈️'] };
+  function wmo(c) { return WMO[c] || ['未知', '🌡️']; }
+
+  var elBody = document.getElementById('wx-body'), elLoad = document.getElementById('wx-loading');
+  var elErr = document.getElementById('wx-error'), elUpd = document.getElementById('wx-updated');
+  var elBtn = document.getElementById('wx-refresh'), elSrc = document.getElementById('wx-src');
+  var elTitle = document.getElementById('wx-title'), elLoc = document.getElementById('wx-loc');
+
+  function show(el, on) { if (el) { el.classList.toggle('is-hidden', !on); } }
+  function r0(v) { return Math.round(v); }
+  /* Open-Meteo / 定位接口的空值 */
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+  function fnum(v) { var f = parseFloat(v); return isFinite(f) ? f : null; }
+  function txt(v) { return (typeof v === 'string' && v) ? v : ''; }
+
+  var okTimer = null;
+  function setUpd(s, cls) {
+    if (!elUpd) { return; }
+    elUpd.textContent = s;
+    elUpd.className = 'wx-updated' + (cls ? ' is-' + cls : '');
+  }
+  /* 刷新成功后按钮短暂变绿 */
+  function flashOk() {
+    if (!elBtn) { return; }
+    elBtn.classList.add('is-ok');
+    if (okTimer) { clearTimeout(okTimer); }
+    okTimer = setTimeout(function () { elBtn.classList.remove('is-ok'); }, 1500);
+  }
+  function busy(on) {
+    if (!elBtn) { return; }
+    elBtn.classList.toggle('is-busy', on);
+    elBtn.title = on ? '正在刷新…' : '刷新天气';
+  }
+
+  var om = null, loc = null;
+  var hasData = false, retry = 0, rtTimer = null, lastOk = Date.now();
+  var RETRY_DELAYS = [2000, 5000, 10000, 20000];   /* 拉取失败时的自动重试间隔(ms) */
+
+  /* 分时窗口：6 / 12 / 24 小时，选择后记住 */
+  var SPANS = [6, 12, 24];
+  var span = 12;
+  try {
+    var sv = parseInt(localStorage.getItem('dw_wx_span'), 10);
+    if (SPANS.indexOf(sv) >= 0) { span = sv; }
+  } catch (e) {}
+
+  /* ---------- 定位 ---------- */
+  function readCache() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LOC_KEY) || 'null');
+      if (o && o.lat != null && o.lon != null) { return o; }
+    } catch (e) {}
+    return null;
+  }
+  function cacheAge() {
+    var o = readCache();
+    return (o && o.at) ? (Date.now() - o.at) : Infinity;
+  }
+  function writeCache(g) {
+    try {
+      localStorage.setItem(LOC_KEY, JSON.stringify({ lat: g.lat, lon: g.lon, city: g.city,
+        region: g.region, country: g.country, at: Date.now() }));
+    } catch (e) {}
+  }
+  function place(g) {
+    if (!g) { return ''; }
+    var s = [], k = ['city', 'region', 'country'], i, v;
+    for (i = 0; i < k.length; i++) {
+      v = txt(g[k[i]]);
+      if (v && s.indexOf(v) < 0) { s.push(v); }
+    }
+    return s.join(' · ');
+  }
+  function showLoc() {
+    var p = place(loc);
+    if (elLoc) {
+      elLoc.textContent = loc ? ('定位：' + (p || ('坐标 ' + loc.lat + ', ' + loc.lon))) : '正在定位…';
+    }
+    if (elTitle) {
+      elTitle.textContent = ((loc && txt(loc.city)) || p || '当前位置') + ' · 天气';
+    }
+  }
+  /* 两家的字段名统一成一个对象 */
+  function geoFrom(j) {
+    if (!j || j.success === false) { return null; }
+    var la = fnum(j.latitude), lo = fnum(j.longitude);
+    if ((la == null || lo == null) && txt(j.loc)) {
+      var p = txt(j.loc).split(',');
+      la = fnum(p[0]); lo = fnum(p[1]);
+    }
+    if (la == null || lo == null) { return null; }
+    return { lat: la, lon: lo,
+             city: txt(j.city) || txt(j.cityName),
+             region: txt(j.region) || txt(j.region_name) || txt(j.regionName),
+             country: txt(j.country) || txt(j.country_name) || txt(j.countryName) };
+  }
+  function fetchGeo(i, done) {
+    if (i >= GEO.length) { done(null); return; }
+    xhr(GEO[i] + (GEO[i].indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now(), function (j) {
+      var g = geoFrom(j);
+      if (g) { done(g); } else { fetchGeo(i + 1, done); }
+    }, function () { fetchGeo(i + 1, done); });
+  }
+
+  /* ---------- 天气 ---------- */
+  /* timezone=auto：返回的就是「当地时刻」，与访问者本机时区无关 */
+  function api(fallback) {
+    var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon
+      + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m'
+      + '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code'
+      + '&timezone=auto&forecast_days=2';
+    return fallback ? u : (u + '&models=ecmwf_ifs025');
+  }
+  function hourlyTime() { return (om && om.hourly && om.hourly.time) || []; }
+  function refTime() {
+    if (om && om.current && om.current.time) { return om.current.time; }
+    var t = hourlyTime();
+    return t.length ? t[0] : '';
+  }
+  function refHour() { return new Date(refTime()); }
+  /* 窗口起点：从「当前整点前一档」开始 */
+  function windowStart() {
+    var ref = refHour(), t = hourlyTime(), i;
+    for (i = 0; i < t.length; i++) {
+      if (new Date(t[i]).getTime() >= ref.getTime() - 1800000) { return i; }
+    }
+    var key = refTime().slice(0, 10), hh = parseInt(refTime().slice(11, 13), 10);
+    for (i = 0; i < t.length; i++) {
+      if (t[i].slice(0, 10) === key && parseInt(t[i].slice(11, 13), 10) === hh) { return i; }
+    }
+    return 0;
+  }
+  function winStats() {
+    var h = (om && om.hourly) || {}, t = h.time || [];
+    var start = windowStart(), end = Math.min(start + span, t.length);
+    var pop = [], rain = [], i;
+    for (i = start; i < end; i++) {
+      pop.push(num(h.precipitation_probability[i]) == null ? 0 : h.precipitation_probability[i]);
+      rain.push(num(h.precipitation[i]) == null ? 0 : h.precipitation[i]);
+    }
+    return { start: start, end: end,
+      maxPop: pop.length ? Math.max.apply(null, pop) : 0,
+      sumRain: rain.reduce(function (a, b) { return a + b; }, 0) };
+  }
+  /* 今天：只从今天的逐小时里算，避免「每日天气代码」把当天最极端的天气抬出来 */
+  function todayStats() {
+    var h = (om && om.hourly) || {}, t = h.time || [];
+    var key = refTime().slice(0, 10), i;
+    var n = 0, tMin = null, tMax = null, pop = 0, rain = 0;
+    for (i = 0; i < t.length; i++) {
+      if (t[i].slice(0, 10) !== key) { continue; }
+      n++;
+      var tv = num(h.temperature_2m[i]);
+      if (tv != null) {
+        tMin = (tMin == null) ? tv : Math.min(tMin, tv);
+        tMax = (tMax == null) ? tv : Math.max(tMax, tv);
+      }
+      var p = num(h.precipitation_probability[i]);
+      if (p != null) { pop = Math.max(pop, p); }
+      var r = num(h.precipitation[i]);
+      if (r != null) { rain += r; }
+    }
+    return { n: n, tMin: tMin == null ? '--' : r0(tMin), tMax: tMax == null ? '--' : r0(tMax),
+             pop: r0(pop), rain: Math.round(rain * 10) / 10 };
+  }
+
+  function renderHourly() {
+    var box = document.getElementById('wx-hourly');
+    if (!box) { return; }
+    var h = (om && om.hourly) || {}, t = h.time || [];
+    if (!t.length) {
+      box.innerHTML = '<div class="wx-sub">未来 ' + span + ' 小时(逐小时)</div>'
+        + '<div class="wx-hourly-empty">分时数据暂不可用(Open-Meteo 未响应)'
+        + '，可点右上角 ↻ 重试。</div>';
+      return;
+    }
+    var key = refTime().slice(0, 10);
+    var st = winStats();
+    var rows = ['<div class="wx-sub">未来 ' + span + ' 小时(逐小时)</div>'];
+    for (var i = st.start; i < st.end; i++) {
+      var hc = wmo(num(h.weather_code[i]));
+      var lbl = (t[i].slice(0, 10) !== key ? '次日 ' : '') + t[i].slice(11, 16);
+      var p = num(h.precipitation_probability[i]);
+      rows.push('<div class="wx-hrow"><span>' + lbl + '</span><span>' + hc[1]
+        + '</span><span>' + r0(h.temperature_2m[i]) + '°</span><span>'
+        + (p == null ? '—' : r0(p) + '%') + '</span></div>');
+    }
+    box.innerHTML = rows.join('');
+  }
+
+  function renderSeg() {
+    [].forEach.call(document.querySelectorAll('.wx-seg-b'), function (b) {
+      b.classList.toggle('is-on', parseInt(b.getAttribute('data-span'), 10) === span);
+    });
+  }
+
+  function render() {
+    try {
+      var cur = (om && om.current) || {};
+      var ic = wmo(num(cur.weather_code));
+      var temp = num(cur.temperature_2m) == null ? '--' : r0(cur.temperature_2m);
+      var meta = [], e;
+      if (num(cur.apparent_temperature) != null) { meta.push('体感 ' + r0(cur.apparent_temperature) + '°'); }
+      if (num(cur.relative_humidity_2m) != null) { meta.push('湿度 ' + r0(cur.relative_humidity_2m) + '%'); }
+      if (num(cur.wind_speed_10m) != null) {
+        meta.push('风速 ' + (Math.round(cur.wind_speed_10m * 10) / 10) + ' km/h');
+      }
+      e = document.getElementById('wx-ico'); if (e) { e.textContent = ic[1]; }
+      e = document.getElementById('wx-temp'); if (e) { e.textContent = temp + '°'; }
+      e = document.getElementById('wx-desc'); if (e) { e.textContent = ic[0]; }
+      e = document.getElementById('wx-meta'); if (e) { e.innerHTML = meta.join(' · '); }
+
+      /* —— 今天(只显示今天) —— */
+      var elT = document.getElementById('wx-today'), d = todayStats();
+      if (elT) {
+        if (d.n) {
+          var line = '<b>今天</b> ' + d.tMin + '~' + d.tMax + '°，最高降雨概率 ' + d.pop + '%';
+          if (d.rain > 0) { line += '，累计降水 ' + d.rain + ' mm'; }
+          elT.innerHTML = line;
+          elT.classList.remove('is-hidden');
+        } else { elT.classList.add('is-hidden'); }
+      }
+
+      /* —— 带伞提醒 —— */
+      var st = winStats();
+      var maxPop = r0(st.maxPop), sumRain = Math.round(st.sumRain * 10) / 10;
+      var lv = (maxPop >= 50 || sumRain >= 1) ? 2 : ((maxPop >= 30 || sumRain >= 0.2) ? 1 : 0);
+      var sub, hasHourly = hourlyTime().length > 0;
+      if (!hasHourly) {
+        sub = '分时预报暂不可用(Open-Meteo 未响应)，可点右上角 ↻ 重试。';
+      } else if (lv === 2) {
+        sub = '未来 ' + span + ' 小时最高降雨概率 ' + maxPop + '%';
+        if (sumRain > 0) { sub += '，累计约 ' + sumRain + ' mm'; }
+        sub += '。';
+      } else if (lv === 1) {
+        sub = '未来 ' + span + ' 小时最高降雨概率 ' + maxPop + '%，可能有零星降雨。';
+      } else {
+        sub = '未来 ' + span + ' 小时最高降雨概率仅 ' + maxPop + '%，基本无雨。';
+      }
+      var tipEl = document.getElementById('wx-tip');
+      if (tipEl) {
+        tipEl.className = 'wx-tip lv' + lv;
+        tipEl.textContent = lv === 2 ? '☂️ 记得带伞' : (lv === 1 ? '🌂 建议备把伞' : '✅ 不用带伞');
+      }
+      e = document.getElementById('wx-tip-sub'); if (e) { e.textContent = sub; }
+
+      renderHourly();
+      renderSeg();
+
+      /* —— 观测时间与数据来源(时间是当地时刻) —— */
+      var hhmm = txt(cur.time).slice(11, 16) || '—';
+      setUpd('更新于 ' + hhmm + ' · 当地时刻', 'ok');
+      if (elSrc) {
+        elSrc.textContent = '数据来源：ECMWF(欧洲中期天气预报中心) IFS 0.25° + Open-Meteo';
+      }
+
+      hasData = true;
+      show(elLoad, false); show(elErr, false); show(elBody, true);
+    } catch (err) { fail(); }
+  }
+
+  function fail() {
+    busy(false);
+    if (hasData) { setUpd('刷新失败 · 显示上次数据 · 正在自动重试…', 'old'); }
+    else { show(elLoad, false); show(elBody, false); show(elErr, true); }
+    if (retry < RETRY_DELAYS.length) {
+      if (rtTimer) { clearTimeout(rtTimer); }
+      rtTimer = setTimeout(load, RETRY_DELAYS[retry++]);
+    }
+  }
+
+  function xhr(url, ok, bad) {
+    var req = new XMLHttpRequest();
+    /* 带时间戳参数绕过浏览器缓存，保证每次打开都取到最新数据 */
+    req.open('GET', url, true);
+    req.timeout = 20000;
+    req.onreadystatechange = function () {
+      if (req.readyState !== 4) { return; }
+      if (req.status >= 200 && req.status < 300) {
+        try { ok(JSON.parse(req.responseText)); return; } catch (e) {}
+      }
+      bad();
+    };
+    req.ontimeout = bad;
+    req.onerror = bad;
+    try { req.send(); } catch (e) { bad(); }
+  }
+
+  /* 天气：ECMWF 拉不到就自动退到 Open-Meteo 默认模式，两次都失败才算失败 */
+  function fetchWeather() {
+    (function go(fallback) {
+      xhr(api(fallback) + '&_t=' + Date.now(), function (j) {
+        if (j && j.hourly && j.hourly.time && j.hourly.time.length) { om = j; win(); }
+        else if (!fallback) { go(true); }
+        else { fail(); }
+      }, function () {
+        if (!fallback) { go(true); } else { fail(); }
+      });
+    })(false);
+  }
+
+  function win() {
+    busy(false);
+    render();
+    retry = 0;
+    lastOk = Date.now();
+    flashOk();
+  }
+
+  /* need=true 表示这次必须定位成功才能取天气(没有旧坐标) */
+  function locate(need) {
+    fetchGeo(0, function (g) {
+      if (g) { loc = g; writeCache(g); showLoc(); }
+      else if (!loc) {
+        /* 两个定位源都不可用时用中性示例坐标，保证天气模块仍可用 */
+        loc = { lat: 31.2304, lon: 121.4737, city: '示例城市', region: '', country: '' };
+        showLoc();
+      }
+      if (need) { if (loc) { fetchWeather(); } else { fail(); } }
+    });
+  }
+
+  function load() {
+    if (rtTimer) { clearTimeout(rtTimer); rtTimer = null; }
+    busy(true);
+    if (loc) {
+      fetchWeather();                       /* 先用已知坐标取天气 */
+      if (cacheAge() > LOC_FRESH) { locate(false); }   /* 顺便校准一下定位 */
+    } else {
+      if (!hasData) { show(elLoad, true); }
+      locate(true);
+    }
+  }
+
+  /* 分时窗口切换 */
+  [].forEach.call(document.querySelectorAll('.wx-seg-b'), function (b) {
+    b.addEventListener('click', function () {
+      var v = parseInt(b.getAttribute('data-span'), 10);
+      if (SPANS.indexOf(v) < 0) { return; }
+      span = v;
+      try { localStorage.setItem('dw_wx_span', String(v)); } catch (e) {}
+      renderSeg();
+      renderHourly();
+    });
+  });
+
+  /* 手机端天气详情折叠 */
+  var elMore = document.getElementById('wx-more'), elDetail = document.getElementById('wx-detail');
+  if (elMore && elDetail) {
+    elMore.addEventListener('click', function () {
+      var open = elDetail.classList.toggle('is-open');
+      elMore.textContent = open ? '收起天气详情' : '展开天气详情';
+      elMore.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+
+  /* 启动：先用上次定位的结果把城市名显示出来，再拉实时数据 */
+  loc = readCache() ? readCache() : null;
+  if (loc && cacheAge() > LOC_TTL) { loc = null; }
+  showLoc();
+  if (!loc) { show(elLoad, true); }
+  load();
+  if (elBtn) { elBtn.addEventListener('click', load); }
+  if (document.getElementById('wx-retry')) {
+    document.getElementById('wx-retry').addEventListener('click', load);
+  }
+  /* 切回页面 / 重新聚焦时，数据超过 3 分钟就自动刷新 */
+  function refreshIfStale() {
+    if (!document.hidden && Date.now() - lastOk > 180000) { load(); }
+  }
+  document.addEventListener('visibilitychange', refreshIfStale);
+  window.addEventListener('focus', refreshIfStale);
+  /* 页面在前台时每 5 分钟自动刷新一次 */
+  setInterval(function () { if (!document.hidden) { load(); } }, 5 * 60 * 1000);
+})();
+
+/* ===== 封面 + 底部：设备选择 / 版面切换 / 安装指引 ===== */
+(function () {
+  var root = document.documentElement;
+  var cover = document.getElementById('cover');
+  var guide = document.getElementById('dev-guide');
+  var DEV_KEY = 'dw_dev';
+  function setMode(m) {
+    root.classList.remove('mode-mobile', 'mode-desktop');
+    root.classList.add('mode-' + m, 'ready');
+    try { localStorage.setItem('dw_view_mode', m); } catch (e) {}
+  }
+  function readDev() {
+    try { return localStorage.getItem(DEV_KEY); } catch (e) { return null; }
+  }
+  /* 记住设备，同时高亮对应按钮、只显示那一份安装步骤 */
+  function setDev(d, save) {
+    if (!d) { return; }
+    if (save) { try { localStorage.setItem(DEV_KEY, d); } catch (e) {} }
+    [].forEach.call(document.querySelectorAll('.mode-switch'), function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-dev') === d);
+    });
+    if (guide) {
+      [].forEach.call(guide.querySelectorAll('.dg-body'), function (p) {
+        p.classList.toggle('is-on', p.getAttribute('data-dev') === d);
+      });
+    }
+  }
+  /* 没选过就按 UA 猜一个(iPhone 走 Safari 那条) */
+  function guessDev() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) { return 'iphone'; }
+    if (/Android/i.test(ua)) { return 'android'; }
+    return 'desktop';
+  }
+  /* 滚到页面最底部，让下面的安装指引出现在眼前 */
+  function toGuide() {
+    var y = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    try { window.scrollTo({ top: y, behavior: 'smooth' }); }
+    catch (e) { window.scrollTo(0, y); }
+  }
+  if (cover) {
+    [].forEach.call(cover.querySelectorAll('.cover-btn'), function (b) {
+      b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); });
+    });
+    /* 第一次进入且屏幕很窄：把「手机」标成推荐 */
+    if (window.innerWidth <= 640 && !root.classList.contains('ready')) {
+      var s = cover.querySelector('.cover-btn[data-mode="mobile"]');
+      if (s) { s.classList.add('is-suggest'); }
+    }
+  }
+  [].forEach.call(document.querySelectorAll('.mode-switch'), function (b) {
+    b.addEventListener('click', function () {
+      setMode(b.getAttribute('data-mode'));
+      setDev(b.getAttribute('data-dev'), true);
+      setTimeout(toGuide, 60);   /* 等版面切完再滚，否则量到的还是旧高度 */
+    });
+  });
+  /* 初次进入：优先用记住的设备，否则按 UA 猜(猜的不写回，用户点过才算数) */
+  var savedDev = readDev();
+  setDev(savedDev || guessDev(), !!savedDev);
+})();
+
+/* ===== 手机端：顶部星期切换，默认不显示任何一天 ===== */
+(function () {
+  var tabs = [].slice.call(document.querySelectorAll('.m-tab'));
+  var days = [].slice.call(document.querySelectorAll('.m-day'));
+  var hint = document.getElementById('m-hint');
+  if (!tabs.length) { return; }
+  function pick(d) {
+    tabs.forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-d') === d); });
+    days.forEach(function (p) { p.classList.toggle('is-on', p.getAttribute('data-d') === d); });
+    if (hint) { hint.classList.toggle('is-hidden', !!d); }
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      var d = t.getAttribute('data-d');
+      pick(t.classList.contains('is-active') ? null : d);   /* 再点一次收起 */
+    });
+  });
+  pick(null);
+})();
+
+/* ===== PWA：安装到桌面 + 离线可用 ===== */
+(function () {
+  var btn = document.getElementById('pwa-install');
+  var ev = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    ev = e;
+    if (btn) { btn.classList.remove('is-hidden'); }
+  });
+  if (btn) {
+    btn.addEventListener('click', function () {
+      if (!ev) { return; }
+      ev.prompt();
+      if (ev.userChoice) {
+        ev.userChoice.then(function () { ev = null; btn.classList.add('is-hidden'); });
+      }
+    });
+  }
+  window.addEventListener('appinstalled', function () {
+    if (btn) { btn.classList.add('is-hidden'); }
+  });
+  /* 已经是独立窗口打开(已安装)，按钮就没意义了 */
+  try {
+    if (window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches) {
+      if (btn) { btn.classList.add('is-hidden'); }
+    }
+  } catch (e) {}
+  var local = location.protocol === 'https:' || location.hostname === 'localhost' ||
+              location.hostname === '127.0.0.1';
+  if (local && 'serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
